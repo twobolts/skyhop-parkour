@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import {TOWERS,SPRINGS,freshSave,validateSave,buySpring,finishRun,makePlatforms,advancePlayer} from './rules.js';
+import {TOWERS,SPRINGS,HUB,HUB_PORTALS,portalAt,freshSave,validateSave,buySpring,finishRun,makePlatforms,advancePlayer} from './rules.js';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const SAVE_KEY='skyhop-save-v1';
@@ -41,7 +41,7 @@ for(let i=0;i<5;i++)box(.36,.24,2.65,white,-1.45+i*.72,2.91,0,shopStand);
 billboard('ПРУЖИНКИ',-7,2.25,12.05,2.4);
 
 const allPlatforms=[],towers=[],hazards=[],clouds=[],portals=[];
-const hubPlatform={x:0,y:0,z:11,width:18,depth:17,active:true,index:-1};
+const hubPlatform={...HUB};
 const cloudMat=mat(0xffffff,{transparent:true,opacity:.88});
 for(let i=0;i<28;i++){
   const g=new THREE.Group();const a=i*2.399;const r=37+(i%5)*11;g.position.set(Math.sin(a)*r,-8+(i%7)*4.7,Math.cos(a)*r-10);scene.add(g);
@@ -76,7 +76,12 @@ for(const config of TOWERS){
   flag(0,0,0,config.color,finish.mesh,1.7);
   const label=document.createElement('div');label.className=`world-label ${config.id}`;label.innerHTML=`<small>БАШНЯ 0${towers.length+1} · +${config.reward} ✦</small>${config.label}`;$('#world-labels').append(label);
   towers.push({...config,platforms:p,label,labelPosition:new THREE.Vector3(config.x,height+3.8,config.z)});
-  const portal=new THREE.Group();portal.position.set((towers.length-2)*5.7,0,4);scene.add(portal);const arch=new THREE.Mesh(new THREE.TorusGeometry(1.05,.13,10,40,Math.PI),colorMat);arch.position.y=1.6;portal.add(arch);for(const sx of [-1.05,1.05])cylinder(.13,.13,1.6,colorMat,sx,.8,0,portal,8);cylinder(1.5,1.5,.16,pale,0,.08,0,portal);portals.push({group:portal,tower:config.id});
+  const portalConfig=HUB_PORTALS[towers.length-1];
+  const portal=new THREE.Group();portal.position.set(portalConfig.x,portalConfig.y,portalConfig.z);scene.add(portal);const arch=new THREE.Mesh(new THREE.TorusGeometry(1.05,.13,10,40,Math.PI),colorMat);arch.position.y=1.6;portal.add(arch);for(const sx of [-1.05,1.05])cylinder(.13,.13,1.6,colorMat,sx,.8,0,portal,8);cylinder(1.5,1.5,.16,pale,0,.08,0,portal);
+  const shape=new THREE.Shape();shape.moveTo(-.91,0);shape.lineTo(.91,0);shape.lineTo(.91,1.6);shape.absarc(0,1.6,.91,0,Math.PI,false);shape.lineTo(-.91,0);
+  const glow=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:config.color,transparent:true,opacity:.24,side:THREE.DoubleSide,depthWrite:false}));glow.position.y=.1;portal.add(glow);
+  const portalLabel=document.createElement('button');portalLabel.className=`portal-label ${config.id}`;portalLabel.setAttribute('aria-label',`Подойти к порталу: ${config.label}`);portalLabel.innerHTML=`<strong>${['Лёгкая','Средняя','Для профи'][towers.length-1]}</strong><span>+${config.reward} баллов</span>`;portalLabel.addEventListener('click',()=>{audioReady();walkTarget={x:portalConfig.x,z:portalConfig.z};});$('#portal-labels').append(portalLabel);
+  portals.push({group:portal,tower:config.id,glow,label:portalLabel,labelPosition:new THREE.Vector3(portalConfig.x,3.4,portalConfig.z)});
 }
 
 function springMesh(color,parent,scale=.24){
@@ -95,7 +100,15 @@ for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.44,
 const carriedSpring=springMesh(0x69b993,avatar,.25);carriedSpring.position.set(.55,.63,-.26);carriedSpring.visible=false;
 const shadow=new THREE.Mesh(new THREE.CircleGeometry(.5,24),new THREE.MeshBasicMaterial({color:0x325061,transparent:true,opacity:.15,depthWrite:false}));shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 const player={x:0,y:0,z:12,vx:0,vy:0,vz:0,grounded:true,on:hubPlatform,coyote:0,jumpBuffer:0,facing:0};
-let run=null,mode='lobby',simTime=0,yaw=0,pitch=.56,gameTime=0,accumulator=0,lastTime=performance.now(),toastTimer,portalCooldown=0,winTimer=null;
+let run=null,mode='lobby',walkTarget=null,simTime=0,yaw=0,pitch=.56,gameTime=0,accumulator=0,lastTime=performance.now(),toastTimer,portalCooldown=0,winTimer=null;
+const walkMarker=ring(.28,.04,0xf97845,0,.21,0);walkMarker.visible=false;
+const raycaster=new THREE.Raycaster(),groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),groundPoint=new THREE.Vector3();
+function walkByClick(event){
+  const rect=$('#world').getBoundingClientRect();raycaster.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1),camera);
+  const portalHit=raycaster.intersectObjects(portals.map(p=>p.group),true)[0];
+  if(portalHit){const portal=portals.find(p=>p.group===portalHit.object.parent);if(portal){walkTarget={x:portal.group.position.x,z:portal.group.position.z};return;}}
+  if(raycaster.ray.intersectPlane(groundPlane,groundPoint)&&Math.hypot(groundPoint.x-HUB.x,groundPoint.z-HUB.z)<HUB.radius-.4)walkTarget={x:groundPoint.x,z:groundPoint.z};
+}
 const cameraTarget=new THREE.Vector3(),desiredCamera=new THREE.Vector3(),lookAt=new THREE.Vector3();
 let soundContext;
 function audioReady(){if(!soundContext){try{soundContext=new (window.AudioContext||window.webkitAudioContext)();}catch{return;}}if(soundContext.state==='suspended')soundContext.resume().catch(()=>{});}
@@ -104,23 +117,27 @@ function chime(){[523,659,784].forEach((f,i)=>tone(f,.16,'sine',i*.09));}
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),2700);}
 const keys=new Set(),joy={x:0,y:0},drag={id:null,x:0,y:0};
 function modalOpen(){return $$('dialog').some(d=>d.open);}
-function clearInput(){keys.clear();joy.x=joy.y=0;$('#stick').style.transform='';player.jumpBuffer=0;drag.id=null;}
-function queueJump(){audioReady();if(!modalOpen())player.jumpBuffer=.14;}
+function clearInput(){keys.clear();joy.x=joy.y=0;walkTarget=null;$('#stick').style.transform='';player.jumpBuffer=0;drag.id=null;}
+function queueJump(){audioReady();if(!modalOpen()){if(mode==='lobby')enterHub();player.jumpBuffer=.14;}}
 window.addEventListener('keydown',e=>{
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)&&!modalOpen())e.preventDefault();
-  if(e.code==='Escape'){if(!modalOpen()&&mode==='run')openDialog($('#help-dialog'));return;}
+  if(e.code==='Escape'){if(!modalOpen()&&mode!=='lobby')openDialog($('#help-dialog'));return;}
   if(modalOpen())return;
+  if(mode==='lobby'&&['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))enterHub();
   keys.add(e.code);audioReady();
+  if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))walkTarget=null;
   if(e.code==='Space'&&!e.repeat)queueJump();
   if(e.code==='KeyR'&&!e.repeat&&run&&!run.completed)respawn();
+  if(e.code==='KeyF'&&!e.repeat&&mode==='hub'&&Math.hypot(player.x+7,player.z-12)<3)openShop();
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',()=>{clearInput();lastTime=performance.now();accumulator=0;});
-$('#world').addEventListener('pointerdown',e=>{if(modalOpen())return;audioReady();drag.id=e.pointerId;drag.x=e.clientX;drag.y=e.clientY;$('#world').setPointerCapture(e.pointerId);});
-$('#world').addEventListener('pointermove',e=>{if(drag.id!==e.pointerId||mode!=='run')return;yaw-=(e.clientX-drag.x)*.006;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-drag.y)*.004,.2,1.15);drag.x=e.clientX;drag.y=e.clientY;});
-for(const event of ['pointerup','pointercancel','lostpointercapture'])$('#world').addEventListener(event,()=>drag.id=null);
+$('#world').addEventListener('pointerdown',e=>{if(modalOpen())return;audioReady();drag.id=e.pointerId;drag.x=drag.startX=e.clientX;drag.y=drag.startY=e.clientY;drag.moved=false;$('#world').setPointerCapture(e.pointerId);});
+$('#world').addEventListener('pointermove',e=>{if(drag.id!==e.pointerId||mode==='lobby')return;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>6)drag.moved=true;yaw-=(e.clientX-drag.x)*.006;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-drag.y)*.004,.2,1.15);drag.x=e.clientX;drag.y=e.clientY;});
+$('#world').addEventListener('pointerup',e=>{if(drag.id===e.pointerId&&!drag.moved&&mode==='hub')walkByClick(e);drag.id=null;});
+for(const event of ['pointercancel','lostpointercapture'])$('#world').addEventListener(event,()=>drag.id=null);
 const joystick=$('#joystick');let joyPointer=null;
 function moveJoystick(e){const r=joystick.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width*.35),y=(e.clientY-r.top-r.height/2)/(r.height*.35);const length=Math.hypot(x,y);if(length>1){x/=length;y/=length;}joy.x=x;joy.y=y;$('#stick').style.transform=`translate(${x*30}px,${y*30}px)`;}
-joystick.addEventListener('pointerdown',e=>{joyPointer=e.pointerId;joystick.setPointerCapture(e.pointerId);moveJoystick(e);audioReady();});joystick.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer)moveJoystick(e);});
+joystick.addEventListener('pointerdown',e=>{walkTarget=null;joyPointer=e.pointerId;joystick.setPointerCapture(e.pointerId);moveJoystick(e);audioReady();});joystick.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer)moveJoystick(e);});
 for(const event of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(event,()=>{joyPointer=null;joy.x=joy.y=0;$('#stick').style.transform='';});
 $('#jump-button').addEventListener('pointerdown',e=>{e.preventDefault();queueJump();});
 
@@ -146,6 +163,7 @@ function renderShop(){
 function purchase(id){const result=buySpring(save,id);if(!result.ok){toast(result.reason==='insufficient'?`Не хватает ${result.missing} баллов`:'Пружинка не найдена');return result;}persist();renderShop();chime();return result;}
 function openShop(){renderShop();openDialog($('#shop-dialog'));}
 $('#shop-open').addEventListener('click',openShop);$('#equipment-open').addEventListener('click',openShop);
+$('#shop-nearby').addEventListener('click',openShop);
 $('#unequip').addEventListener('click',()=>{save.equipped=null;persist();renderShop();});
 
 function setPlayer(platform){player.x=platform.x;player.y=platform.y;player.z=platform.z;player.vx=player.vy=player.vz=0;player.on=platform;player.grounded=true;player.coyote=.1;player.jumpBuffer=0;}
@@ -154,11 +172,14 @@ function startRun(id){
   const tower=towers.find(t=>t.id===id);if(!tower)return {ok:false,reason:'unknown_tower'};
   clearTimeout(winTimer);$$('dialog[open]').forEach(closeDialog);clearInput();audioReady();
   run={tower,progress:0,current:0,checkpoint:0,elapsed:0,completed:false};mode='run';setPlayer(tower.platforms[0]);aimAtNext();
-  $('#lobby').hidden=true;$('#world-labels').hidden=true;$('#run-hud').hidden=false;$('#place').hidden=true;$('#next-label').hidden=false;document.body.classList.add('in-run');
+  $('#lobby').hidden=true;$('#world-labels').hidden=true;$('#run-hud').hidden=false;$('#place').hidden=true;$('#next-label').hidden=false;$('#hub-hud').hidden=true;$('#portal-labels').hidden=true;$('#shop-nearby').hidden=true;document.body.classList.remove('in-hub');document.body.classList.add('in-run');
   $('#run-hud').style.setProperty('--run-color',tower.dark);$('#run-hud').style.setProperty('--run-soft',tower.soft);$('#run-number').textContent=`0${towers.indexOf(tower)+1}`;$('#run-title').textContent=tower.name;$('#run-difficulty').textContent=tower.difficulty;
   updateRunHUD();toast(innerWidth<=760?'Джойстик — движение, ↑ — прыжок!':'До вершины — прыжок за прыжком. Пробел — прыгнуть!');tone(523);return {ok:true,tower:id};
 }
-function goHome(){clearTimeout(winTimer);$$('dialog[open]').forEach(closeDialog);run=null;mode='lobby';clearInput();setPlayer(hubPlatform);player.z=12;portalCooldown=2;$('#lobby').hidden=false;$('#world-labels').hidden=false;$('#run-hud').hidden=true;$('#place').hidden=false;$('#next-label').hidden=true;document.body.classList.remove('in-run');}
+function enterHub(){mode='hub';clearInput();yaw=0;pitch=.56;$('#lobby').hidden=true;$('#world-labels').hidden=true;$('#run-hud').hidden=true;$('#place').hidden=true;$('#next-label').hidden=true;$('#hub-hud').hidden=false;$('#portal-labels').hidden=false;document.body.classList.remove('in-run');document.body.classList.add('in-hub');}
+function goHome(){clearTimeout(winTimer);$$('dialog[open]').forEach(closeDialog);run=null;setPlayer(hubPlatform);player.z=12;portalCooldown=.8;enterHub();}
+function showOverview(){clearInput();mode='lobby';$('#lobby').hidden=false;$('#world-labels').hidden=false;$('#hub-hud').hidden=true;$('#portal-labels').hidden=true;$('#shop-nearby').hidden=true;$('#place').hidden=false;document.body.classList.remove('in-hub');}
+$('#explore').addEventListener('click',enterHub);$('#overview').addEventListener('click',showOverview);
 function respawn(){if(!run||run.completed)return;clearInput();run.current=run.checkpoint;setPlayer(run.tower.platforms[run.checkpoint]);aimAtNext();tone(220,.14,'triangle');toast(run.checkpoint?`Снова у флага ${run.checkpoint}. Попробуй ещё!`:'Снова на старте. Ты справишься!');}
 function updateRunHUD(){if(!run)return;$('#progress-text').textContent=`${run.progress} / ${run.tower.steps}`;$('#progress-fill').style.width=`${run.progress/run.tower.steps*100}%`;$('#checkpoint-text').textContent=run.checkpoint?`Флаг ${run.checkpoint}`:'Старт';$('#timer').textContent=timeText(run.elapsed);}
 function timeText(time){return `${Math.floor(time/60).toString().padStart(2,'0')}:${Math.floor(time%60).toString().padStart(2,'0')}`;}
@@ -195,7 +216,8 @@ function step(dt){
   let iz=Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'))+joy.y;
   const length=Math.hypot(ix,iz);if(length>1){ix/=length;iz/=length;}
   const controlsYaw=mode==='lobby'?0:yaw;
-  const dx=ix*Math.cos(controlsYaw)+iz*Math.sin(controlsYaw),dz=-ix*Math.sin(controlsYaw)+iz*Math.cos(controlsYaw);
+  let dx=ix*Math.cos(controlsYaw)+iz*Math.sin(controlsYaw),dz=-ix*Math.sin(controlsYaw)+iz*Math.cos(controlsYaw);
+  if(mode==='hub'&&walkTarget){const tx=walkTarget.x-player.x,tz=walkTarget.z-player.z,distance=Math.hypot(tx,tz);if(distance<.15)walkTarget=null;else{const strength=Math.min(1,distance*1.5);dx=tx/distance*strength;dz=tz/distance*strength;}}
   const platforms=run?run.tower.platforms:[hubPlatform];
   const wasOn=player.on;
   const {landed,jumped,previousY}=advancePlayer(player,dx,dz,dt,platforms,SPRINGS.find(s=>s.id===save.equipped));
@@ -214,8 +236,9 @@ function step(dt){
       if(Math.abs(lx)<h.length+.24&&Math.abs(lz)<.29){respawn();return;}
     }
   }else{
-    if(player.y<-7){setPlayer(hubPlatform);player.z=12;}
-    if(portalCooldown===0)for(const p of portals){if(Math.hypot(player.x-p.group.position.x,player.z-p.group.position.z)<1.05){startRun(p.tower);break;}}
+    if(player.y<-7){walkTarget=null;setPlayer(hubPlatform);player.z=12;}
+    if(mode==='hub'&&portalCooldown===0){const portal=portalAt(player);if(portal)startRun(portal.tower);}
+    $('#shop-nearby').hidden=mode!=='hub'||Math.hypot(player.x+7,player.z-12)>=3;
   }
 }
 function updateCamera(dt){
@@ -225,8 +248,8 @@ function updateCamera(dt){
     if(mobile){desiredCamera.set(83,78,156);lookAt.set(0,-19,-10);camera.fov=48;}
     else{desiredCamera.set(61,51,93);lookAt.set(-11,9,-12);camera.fov=43;}
   }else{
-    const distance=mobile?10.5:10;camera.fov=mobile?57:52;
-    cameraTarget.set(player.x,player.y+1.1,player.z);
+    const distance=mode==='hub'?(mobile?26:14):(mobile?10.5:10);camera.fov=mobile?63:52;
+    cameraTarget.set(player.x,player.y+1.1,player.z-(mode==='hub'?1.6:0));
     desiredCamera.set(player.x+Math.sin(yaw)*Math.cos(pitch)*distance,player.y+1.5+Math.sin(pitch)*distance,player.z+Math.cos(yaw)*Math.cos(pitch)*distance);
     lookAt.copy(cameraTarget);
   }
@@ -243,6 +266,8 @@ function frame(now){
   const ground=player.on?.y??(run?run.tower.platforms[Math.min(run.progress,run.tower.steps)].y:0);shadow.position.set(player.x,ground+.08,player.z);shadow.visible=player.grounded;shadow.scale.setScalar(1);
   updateCamera(delta);
   if(mode==='lobby')for(const t of towers)project(t.labelPosition,t.label);
+  if(mode==='hub')for(const p of portals){project(p.labelPosition,p.label);p.glow.material.opacity=.22+Math.sin(simTime*2)*.06;}
+  walkMarker.visible=mode==='hub'&&!!walkTarget;if(walkTarget)walkMarker.position.set(walkTarget.x,.21,walkTarget.z);
   if(run){$('#timer').textContent=timeText(run.elapsed);const next=run.tower.platforms[Math.min(run.current+1,run.tower.steps)];project(new THREE.Vector3(next.x,next.y+1.2,next.z),$('#next-label'));if(run.completed)$('#next-label').style.display='none';}
   for(const c of clouds)c.mesh.position.x=c.x+Math.sin(simTime*.04+c.phase)*1.6;
   for(let i=confetti.length-1;i>=0;i--){const c=confetti[i];c.life-=delta;c.vy-=delta*5;c.mesh.position.x+=c.vx*delta;c.mesh.position.y+=c.vy*delta;c.mesh.position.z+=c.vz*delta;c.mesh.rotation.x+=delta*3;c.mesh.rotation.y+=delta*4;if(c.life<=0){scene.remove(c.mesh);c.mesh.geometry.dispose();c.mesh.material.dispose();confetti.splice(i,1);}}
@@ -250,7 +275,7 @@ function frame(now){
 }
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 window.addEventListener('resize',resize);resize();makeSpringImages();updateBalance();persist();
-camera.position.set(innerWidth<=760?83:61,innerWidth<=760?78:51,innerWidth<=760?156:93);
+goHome();camera.position.set(0,innerWidth<=760?15.3:9,innerWidth<=760?34:24);
 $('#loading').hidden=true;requestAnimationFrame(frame);
 
 // The agent interface uses the same actions and balances as the visible controls.
@@ -258,7 +283,7 @@ const context=document.modelContext;
 if(context?.registerTool){
   const lifecycle=new AbortController();window.addEventListener('pagehide',()=>lifecycle.abort(),{once:true});
   const register=tool=>{try{Promise.resolve(context.registerTool(tool,{signal:lifecycle.signal})).catch(()=>{});}catch{}};
-  register({name:'read_parkour_progress',description:'Read the current tower, earned points and owned springs.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:true},execute:()=>({points:save.points,owned:[...save.owned],equipped:save.equipped,tower:run?.tower.id??null,step:run?.progress??0,wins:{...save.wins}})});
+  register({name:'read_parkour_progress',description:'Read the current location, character position, tower, earned points and owned springs.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:true},execute:()=>({location:mode,position:{x:player.x,y:player.y,z:player.z},points:save.points,owned:[...save.owned],equipped:save.equipped,tower:run?.tower.id??null,step:run?.progress??0,wins:{...save.wins}})});
   register({name:'start_parkour_tower',description:'Start a new climb at the selected tower. Current climb progress is replaced; earned points and purchases stay.',inputSchema:{type:'object',properties:{tower:{type:'string',enum:['easy','medium','pro']}},required:['tower'],additionalProperties:false},execute:input=>{if(!input||!TOWERS.some(t=>t.id===input.tower))throw new Error('Choose easy, medium or pro.');return startRun(input.tower);}});
   register({name:'open_spring_shop',description:'Open the spring shop and show prices. Does not purchase anything.',inputSchema:{type:'object',properties:{},additionalProperties:false},execute:()=>{if(modalOpen())$$('dialog[open]').forEach(closeDialog);openShop();return {opened:true,points:save.points};}});
 }

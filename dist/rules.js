@@ -9,6 +9,12 @@ export const SPRINGS = [
   {id:'pro',name:'Пружинка профи',price:500,jump:11.2,speed:8.5,air:19,color:0xa58ad6,description:'Самый высокий прыжок и точное управление в воздухе.',spec:'Высота +78% · усиленный контроль'}
 ];
 export const GRAVITY=22, BASE_JUMP=8.4, BASE_SPEED=7;
+export const HUB={x:0,y:0,z:11,radius:12,active:true,index:-1};
+export const HUB_PORTALS=TOWERS.map((tower,i)=>({tower:tower.id,x:(i-1)*5.7,y:0,z:4}));
+export function portalAt(player){
+  if(player.y<-.15||player.y>2.35)return null;
+  return HUB_PORTALS.find(p=>Math.abs(player.x-p.x)<.83&&Math.abs(player.z-p.z)<.55)??null;
+}
 export function freshSave(){return {version:1,points:0,owned:[],equipped:null,wins:{easy:0,medium:0,pro:0},sound:true};}
 export function validateSave(raw){
   const value=freshSave();
@@ -41,7 +47,7 @@ export function makePlatforms(tower){
 }
 export function landingPlatform(platforms,player,previousY){
   if(player.vy>0)return null;
-  return platforms.filter(p=>p.active&&previousY>=p.y-.025&&player.y<=p.y+.02&&Math.abs(player.x-p.x)<p.width/2+.2&&Math.abs(player.z-p.z)<p.depth/2+.2).sort((a,b)=>b.y-a.y)[0]??null;
+  return platforms.filter(p=>p.active&&previousY>=p.y-.025&&player.y<=p.y+.02&&(p.radius?Math.hypot(player.x-p.x,player.z-p.z)<p.radius-.15:Math.abs(player.x-p.x)<p.width/2+.2&&Math.abs(player.z-p.z)<p.depth/2+.2)).sort((a,b)=>b.y-a.y)[0]??null;
 }
 export function advancePlayer(player,dx,dz,dt,platforms,spring=null){
   const speed=spring?.speed||BASE_SPEED,accel=player.grounded?20:(spring?.air||9);

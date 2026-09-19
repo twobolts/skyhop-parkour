@@ -13,3 +13,14 @@
 .world-label{width:190px}@media(max-width:760px){.world-label{width:116px}}
 
 @media(max-width:760px){.world-label.pro{margin-top:-30px}}
+.explore-button{width:100%;margin:-8px 0 20px;font-size:14px}
+#portal-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.portal-label{position:absolute;transform:translate(-50%,-100%);width:110px;display:flex;flex-direction:column;gap:3px;text-align:center;pointer-events:auto;border:1px solid white;border-radius:13px;background:#fffffff0;padding:10px 12px;box-shadow:0 5px 16px #2747591c;line-height:1.3}
+.portal-label:hover:not(:disabled){transform:translate(-50%,-100%) scale(1.05)}
+.portal-label strong{font-size:15px;font-weight:900}.portal-label span{font-size:11px;color:#627e86}.portal-label.easy{color:var(--easy)}.portal-label.medium{color:var(--medium)}.portal-label.pro{color:var(--pro)}
+.hub-hud{position:absolute;top:118px;left:34px;padding:20px 24px;background:#ffffffda;border:1px solid white;border-radius:22px;max-width:310px;backdrop-filter:blur(12px)}
+.hub-hud .eyebrow{font-size:9px;letter-spacing:1.6px;color:#6c8d99}.hub-hud h2{font-size:23px;letter-spacing:-.7px;margin:10px 0}.hub-hud p{font-size:12px;line-height:1.65;color:var(--muted);margin:0 0 7px}.hub-hud .text-button{color:#34765b}
+body.in-hub #vignette{background:none}.shop-nearby{position:absolute;bottom:105px;left:50%;transform:translateX(-50%);padding:13px 18px;border-radius:14px;background:#fff9e7;border:1px solid white;box-shadow:0 5px 20px #1e42552b;font-size:13px;font-weight:800;white-space:nowrap}.shop-nearby:hover:not(:disabled){transform:translateX(-50%) translateY(-2px)}
+@media(max-width:760px){.hub-hud{left:15px;top:75px;max-width:265px;padding:13px 16px;border-radius:16px}.hub-hud h2{font-size:19px;margin:7px 0}.hub-hud p{font-size:11px}.hub-hud .eyebrow{font-size:8px}.hub-hud .text-button{font-size:11px;padding:4px 0}.portal-label{width:86px;padding:8px 7px;border-radius:11px}.portal-label strong{font-size:12px}.portal-label span{font-size:10px}body.in-hub #mobile-controls{display:block}body.in-hub .save-hint{display:none}.shop-nearby{bottom:168px;font-size:12px}.shop-nearby kbd{display:none}.explore-button{margin:0 0 14px;padding:11px 15px;font-size:12px}.lobby-panel{bottom:30px}.lobby-note{display:none}}
+@media(pointer:coarse) and (min-width:761px){body.in-hub #mobile-controls{display:block}}
+.hub-mobile-hint{display:none}@media(max-width:760px){.hub-mobile-hint{display:block}.hub-desktop-hint{display:none}.hub-hud{max-width:270px}.hub-hud p{font-size:11px}body.in-hub #joystick{background:#658ba53d;border-color:#47778c66}}

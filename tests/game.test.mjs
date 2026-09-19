@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TOWERS,SPRINGS,freshSave,validateSave,buySpring,finishRun,makePlatforms,landingPlatform,advancePlayer} from '../dist/rules.js';
+import {TOWERS,SPRINGS,HUB,HUB_PORTALS,portalAt,freshSave,validateSave,buySpring,finishRun,makePlatforms,landingPlatform,advancePlayer} from '../dist/rules.js';
 
 test('Every consecutive jump on all three routes is reachable with no spring',()=>{
   for(const tower of TOWERS){const platforms=makePlatforms(tower);
@@ -47,4 +47,27 @@ test('Standing, jumping and walking off use the actual shared physics',()=>{
   p.jumpBuffer=.14;assert.equal(advancePlayer(p,0,0,1/120,[platform]).jumped,true);assert.ok(p.y>0);
   for(let i=0;i<120;i++)advancePlayer(p,0,0,1/120,[platform]);assert.equal(p.y,0);
   for(let i=0;i<120;i++)advancePlayer(p,1,0,1/120,[platform]);assert.ok(p.y<0);assert.equal(p.grounded,false);
+});
+test('Walking from the hub spawn reaches each actual portal without falling',()=>{
+  for(const portal of HUB_PORTALS){
+    const p={x:0,y:0,z:12,vx:0,vy:0,vz:0,grounded:true,coyote:0,jumpBuffer:0,on:HUB};
+    let entered=null;
+    for(let frame=0;frame<500;frame++){
+      const dx=portal.x-p.x,dz=portal.z-p.z,distance=Math.hypot(dx,dz),strength=Math.min(1,distance*1.5);
+      advancePlayer(p,dx/distance*strength,dz/distance*strength,1/120,[HUB]);
+      assert.equal(p.y,0,'Walk remains on the visible hub floor');
+      entered=portalAt(p);if(entered)break;
+    }
+    assert.equal(entered?.tower,portal.tower);
+  }
+});
+test('The circular island supports its outer edge and rejects ground beyond it',()=>{
+  assert.equal(landingPlatform([HUB],{x:10,y:-.01,z:14,vy:-1},.01),HUB);
+  assert.equal(landingPlatform([HUB],{x:11,y:-.01,z:22,vy:-1},.01),null);
+});
+test('Portals only activate in their doorway and at the correct height',()=>{
+  assert.equal(portalAt({x:0,y:0,z:4})?.tower,'medium');
+  assert.equal(portalAt({x:0,y:-2,z:4}),null);
+  assert.equal(portalAt({x:0,y:4,z:4}),null);
+  assert.equal(portalAt({x:1.5,y:0,z:4}),null);
 });

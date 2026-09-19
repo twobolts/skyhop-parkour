@@ -24,6 +24,7 @@
       <div class="eyebrow"><span></span> ТВОЯ СЛЕДУЮЩАЯ ВЕРШИНА</div>
       <h1>Выше<br> облаков<span>.</span></h1>
       <p class="intro">Три башни. Твой темп.<br> Выбери маршрут и прыгай к вершине.</p>
+      <button id="explore" class="primary explore-button">Гулять по площадке ↗</button>
       <div class="tower-options" aria-label="Выбрать башню">
         <button class="tower-card easy" data-start="easy"><span class="tower-number">01</span><span class="tower-copy"><strong>Лёгкий старт</strong><span>Паркур лёгкой сложности</span><small>16 ступеней <i>·</i> Частые сохранения</small></span><span class="tower-reward">+50 <span>✦</span><b>↗</b></span></button>
         <button class="tower-card medium" data-start="medium"><span class="tower-number">02</span><span class="tower-copy"><strong>Поймай ритм</strong><span>Паркур средней сложности</span><small>20 ступеней <i>·</i> Подвижные платформы</small></span><span class="tower-reward">+100 <span>✦</span><b>↗</b></span></button>
@@ -32,6 +33,9 @@
       <p class="lobby-note"><span>✦</span> Проходи башни. Копи баллы. Покупай пружинки.</p>
     </section>
     <div id="world-labels" aria-hidden="true"></div>
+    <div id="portal-labels" hidden></div>
+    <section id="hub-hud" class="hub-hud" hidden><div class="eyebrow">СВОБОДНОЕ ДВИЖЕНИЕ</div><h2>Стартовая площадка</h2><p class="hub-desktop-hint">Ходи с помощью WASD или нажми на землю.<br>Зайди в любой портал, чтобы начать подъём.</p><p class="hub-mobile-hint">Джойстик или касание — движение.<br>Войди в портал, чтобы начать.</p><button id="overview" class="text-button">Обзор трёх башен ↗</button></section>
+    <button id="shop-nearby" class="shop-nearby" hidden>Открыть магазин пружинок <kbd>F</kbd></button>
     <section id="run-hud" class="run-hud" hidden>
       <button id="back" class="back-button">← К башням</button>
       <div class="run-heading"><span id="run-number">01</span><div><small id="run-difficulty">ЛЁГКАЯ БАШНЯ</small><h2 id="run-title">Лёгкий старт</h2></div></div>
