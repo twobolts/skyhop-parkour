@@ -1,4 +1,5 @@
 node_modules/
 .sites-runtime/
 .artifacts/
+.playwright-cli/
 *.zip

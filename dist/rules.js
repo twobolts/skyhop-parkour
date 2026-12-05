@@ -3,6 +3,20 @@ export const TOWERS = [
   { id:'medium', name:'Поймай ритм', label:'Паркур средней сложности', difficulty:'СРЕДНЯЯ БАШНЯ', color:0xf0c562, dark:'#af8429',soft:'#fff0cb', x:0,z:-26,steps:20,reward:100,radius:5.5,rise:1.2,angle:.62,width:2.35,checkEvery:5 },
   { id:'pro', name:'Только вверх', label:'Паркур для профи', difficulty:'БАШНЯ ДЛЯ ПРОФИ', color:0xeb939a,dark:'#c15a66',soft:'#ffe4e4',x:24,z:-17,steps:24,reward:200,radius:5.6,rise:1.27,angle:.66,width:1.95,checkEvery:8 }
 ];
+export const SPACE_TOWERS = [
+  {...TOWERS[0],world:'space',name:'Лунный разгон',color:0x51e0dc,dark:'#168681',soft:'#d5fbf6',steps:20,reward:100,radius:5.5,rise:1.18,angle:.60,width:2.45,checkEvery:5,motionSpeed:1.35,motionAmplitude:.65,hazardSpeed:1.7},
+  {...TOWERS[1],world:'space',name:'Орбитальный рывок',color:0xb6a0ff,dark:'#8061c9',soft:'#ece5ff',steps:24,reward:200,radius:5.7,rise:1.26,angle:.65,width:1.95,checkEvery:6,motionSpeed:1.8,motionAmplitude:.8,hazardSpeed:2.3},
+  {...TOWERS[2],world:'space',name:'За край галактики',color:0xffa75b,dark:'#b97524',soft:'#fff0d7',steps:28,reward:400,radius:5.7,rise:1.30,angle:.68,width:1.65,checkEvery:9,motionSpeed:2.1,motionAmplitude:.85,hazardSpeed:3.1}
+];
+export const WORLDS = {
+  sky:{id:'sky',name:'Выше облаков',hub:'Стартовая площадка',towers:TOWERS},
+  space:{id:'space',name:'Дальше звёзд',hub:'Орбитальная станция',towers:SPACE_TOWERS}
+};
+export const WORLD_GATE={x:7,y:0,z:12};
+export const completedSkyTowers=save=>TOWERS.filter(t=>save.wins[t.id]>0).length;
+export const canEnterWorld=(save,id)=>id==='sky'||(id==='space'&&completedSkyTowers(save)===3);
+export function selectWorld(save,id){if(!canEnterWorld(save,id))return false;save.world=id;return true;}
+export function worldGateAt(player){return player.y>=-.15&&player.y<2.8&&Math.abs(player.x-WORLD_GATE.x)<.95&&Math.abs(player.z-WORLD_GATE.z)<.6;}
 export const SPRINGS = [
   {id:'basic',name:'Обычная пружинка',price:100,jump:9.2,speed:7.5,air:10,color:0x69b993,description:'Чуть выше прыжок, чуть ближе следующая платформа.',spec:'Высота прыжка +20%'},
   {id:'boost',name:'Усиленная пружинка',price:250,jump:10.1,speed:8,air:12,color:0xedae52,description:'Больше высоты и дальности для уверенных прыжков.',spec:'Высота +45% · дальность +35%'},
@@ -15,7 +29,7 @@ export function portalAt(player){
   if(player.y<-.15||player.y>2.35)return null;
   return HUB_PORTALS.find(p=>Math.abs(player.x-p.x)<.83&&Math.abs(player.z-p.z)<.55)??null;
 }
-export function freshSave(){return {version:1,points:0,owned:[],equipped:null,wins:{easy:0,medium:0,pro:0},sound:true};}
+export function freshSave(){return {version:2,world:'sky',points:0,owned:[],equipped:null,wins:{easy:0,medium:0,pro:0},spaceWins:{easy:0,medium:0,pro:0},sound:true};}
 export function validateSave(raw){
   const value=freshSave();
   if(!raw || typeof raw!=='object')return value;
@@ -23,6 +37,8 @@ export function validateSave(raw){
   value.owned=[...new Set(Array.isArray(raw.owned)?raw.owned.filter(id=>SPRINGS.some(s=>s.id===id)):[])];
   value.equipped=value.owned.includes(raw.equipped)?raw.equipped:null;
   for(const t of TOWERS)value.wins[t.id]=Number.isSafeInteger(raw.wins?.[t.id])&&raw.wins[t.id]>=0?raw.wins[t.id]:0;
+  for(const t of TOWERS)value.spaceWins[t.id]=Number.isSafeInteger(raw.spaceWins?.[t.id])&&raw.spaceWins[t.id]>=0?raw.spaceWins[t.id]:0;
+  if(raw.world==='space'&&canEnterWorld(value,'space'))value.world='space';
   value.sound=raw.sound!==false;return value;
 }
 export function buySpring(save,id){
@@ -34,15 +50,21 @@ export function buySpring(save,id){
 }
 export function finishRun(save,run){
   if(!run||run.completed||run.progress<run.tower.steps)return false;
-  run.completed=true;save.points+=run.tower.reward;save.wins[run.tower.id]++;return true;
+  const world=run.tower.world||'sky';
+  if(!canEnterWorld(save,world))return false;
+  run.completed=true;save.points+=run.tower.reward;(world==='space'?save.spaceWins:save.wins)[run.tower.id]++;return true;
 }
 export function makePlatforms(tower){
   return Array.from({length:tower.steps+1},(_,i)=>{
     const a=i*tower.angle;const checkpoint=i%tower.checkEvery===0||i===tower.steps;
     return {index:i,x:tower.x+Math.sin(a)*tower.radius,y:2+i*tower.rise,z:tower.z+Math.cos(a)*tower.radius,
       width:i===tower.steps?4:checkpoint?Math.max(3,tower.width):tower.width,depth:i===tower.steps?4:checkpoint?Math.max(3,tower.width):tower.width,
-      checkpoint,moving:!checkpoint&&tower.id!=='easy'&&i%3===2,vanishing:!checkpoint&&tower.id==='pro'&&i%4===3,
-      hazard:!checkpoint&&tower.id!=='easy'&&i%6===3,phase:i*.73,active:true};
+      checkpoint,moving:!checkpoint&&(tower.world==='space'||tower.id!=='easy')&&i%3===2,
+      vanishing:!checkpoint&&(tower.id==='pro'||(tower.world==='space'&&tower.id==='medium'))&&i%4===3,
+      hazard:!checkpoint&&(tower.world==='space'||tower.id!=='easy')&&i%(tower.world==='space'?4:6)===3,
+      motionSpeed:tower.motionSpeed??(tower.width<2.1?1.65:.95),motionAmplitude:tower.motionAmplitude??(tower.width<2.1?.8:.55),
+      vanishPeriod:tower.world==='space'?3.8:4.4,vanishVisible:tower.world==='space'?2.65:3.3,
+      phase:i*.73,active:true};
   });
 }
 export function landingPlatform(platforms,player,previousY){

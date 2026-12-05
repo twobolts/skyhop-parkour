@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TOWERS,SPRINGS,HUB,HUB_PORTALS,portalAt,freshSave,validateSave,buySpring,finishRun,makePlatforms,landingPlatform,advancePlayer} from '../dist/rules.js';
+import {TOWERS,SPACE_TOWERS,SPRINGS,HUB,HUB_PORTALS,WORLD_GATE,portalAt,worldGateAt,completedSkyTowers,canEnterWorld,selectWorld,freshSave,validateSave,buySpring,finishRun,makePlatforms,landingPlatform,advancePlayer} from '../dist/rules.js';
 
-test('Every consecutive jump on all three routes is reachable with no spring',()=>{
-  for(const tower of TOWERS){const platforms=makePlatforms(tower);
+test('Every consecutive jump on all six routes is reachable with no spring',()=>{
+  for(const tower of [...TOWERS,...SPACE_TOWERS]){const platforms=makePlatforms(tower);
     for(let i=0;i<platforms.length-1;i++){
       const start=platforms[i],target=platforms[i+1];
       const p={x:start.x,y:start.y,z:start.z,vx:0,vz:0,vy:0,grounded:true,coyote:.1,jumpBuffer:.14,on:start};
@@ -13,7 +13,7 @@ test('Every consecutive jump on all three routes is reachable with no spring',()
         const result=advancePlayer(p,distance?dx/distance*input:0,distance?dz/distance*input:0,1/120,[start,target]);
         if(result.landed===target){landed=target;break;}
       }
-      assert.equal(landed,target,`${tower.id}: jump ${i} → ${i+1} must be possible`);
+      assert.equal(landed,target,`${tower.world||'sky'}/${tower.id}: jump ${i} → ${i+1} must be possible`);
     }
   }
 });
@@ -70,4 +70,49 @@ test('Portals only activate in their doorway and at the correct height',()=>{
   assert.equal(portalAt({x:0,y:-2,z:4}),null);
   assert.equal(portalAt({x:0,y:4,z:4}),null);
   assert.equal(portalAt({x:1.5,y:0,z:4}),null);
+});
+
+test('Space unlocks only after all three distinct sky towers, persists, and cannot be selected early',()=>{
+  const save=freshSave();assert.equal(selectWorld(save,'space'),false);assert.equal(save.world,'sky');
+  const win=tower=>finishRun(save,{tower,progress:tower.steps});
+  for(let i=0;i<3;i++)win(TOWERS[0]);
+  assert.equal(completedSkyTowers(save),1);assert.equal(canEnterWorld(save,'space'),false);
+  win(TOWERS[1]);assert.equal(selectWorld(save,'space'),false);
+  win(TOWERS[2]);assert.equal(canEnterWorld(save,'space'),true);assert.equal(selectWorld(save,'space'),true);
+  assert.equal(validateSave(JSON.parse(JSON.stringify(save))).world,'space');assert.equal(selectWorld(save,'unknown'),false);
+});
+
+test('Old saves retain earned points, spring purchases, sky victories and the resulting unlock',()=>{
+  const old={version:1,points:475,owned:['basic','boost'],equipped:'boost',wins:{easy:2,medium:1,pro:1},sound:false};
+  const migrated=validateSave(old);
+  for(const key of ['points','owned','equipped','wins','sound'])assert.deepEqual(migrated[key],old[key]);
+  assert.deepEqual(migrated.spaceWins,{easy:0,medium:0,pro:0});assert.equal(canEnterWorld(migrated,'space'),true);
+  assert.equal(validateSave({world:'space',spaceWins:{pro:4}}).world,'sky');
+});
+
+test('Worlds have separate victories and a shared wallet and equipment, with one payout per run',()=>{
+  const save=freshSave();assert.equal(finishRun(save,{tower:SPACE_TOWERS[0],progress:20}),false);
+  for(const tower of TOWERS)finishRun(save,{tower,progress:tower.steps});
+  buySpring(save,'boost');assert.equal(save.points,100);selectWorld(save,'space');
+  for(const tower of SPACE_TOWERS){const run={tower,progress:tower.steps};assert.equal(finishRun(save,run),true);assert.equal(finishRun(save,run),false);}
+  assert.equal(save.points,800);assert.deepEqual(save.wins,{easy:1,medium:1,pro:1});assert.deepEqual(save.spaceWins,{easy:1,medium:1,pro:1});
+  selectWorld(save,'sky');assert.equal(save.equipped,'boost');assert.deepEqual(save.owned,['boost']);assert.equal(save.points,800);
+  assert.deepEqual(validateSave(JSON.parse(JSON.stringify(save))),save);
+});
+
+test('Every space route is longer, narrower and adds hazards without moving checkpoints',()=>{
+  for(const [i,tower] of SPACE_TOWERS.entries()){
+    const original=TOWERS[i],platforms=makePlatforms(tower),first=makePlatforms(original);
+    assert.ok(tower.steps>original.steps&&tower.width<original.width&&tower.rise>original.rise&&tower.reward>original.reward);
+    assert.ok(platforms.filter(p=>p.hazard).length>first.filter(p=>p.hazard).length);
+    assert.ok(platforms.some(p=>p.moving));
+    assert.ok(platforms.filter(p=>p.checkpoint).every(p=>!p.moving&&!p.hazard&&!p.vanishing));
+  }
+});
+
+test('The world gate is reachable on foot and cannot trigger above or below the station',()=>{
+  const p={x:0,y:0,z:12,vx:0,vy:0,vz:0,grounded:true,coyote:0,jumpBuffer:0,on:HUB};
+  for(let i=0;i<180&&!worldGateAt(p);i++)advancePlayer(p,1,0,1/120,[HUB]);
+  assert.equal(worldGateAt(p),true);assert.equal(p.y,0);
+  assert.equal(worldGateAt({...WORLD_GATE,y:4}),false);assert.equal(worldGateAt({...WORLD_GATE,y:-2}),false);
 });

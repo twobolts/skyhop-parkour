@@ -2,10 +2,10 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=3">
-  <meta name="theme-color" content="#c9eafa"><meta name="description" content="Прыгай выше облаков! Три паркур-башни, контрольные точки и пружинки за заработанные баллы.">
+  <meta name="theme-color" content="#c9eafa"><meta name="description" content="От облаков до космоса! Два мира, шесть паркур-башен и пружинки за заработанные баллы.">
   <title>Skyhop — паркур выше облаков</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23ff7044'/%3E%3Cpath d='M18 40l14-20 14 20M21 46h22' fill='none' stroke='white' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/style.css">
+  <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#c6e7f4;font-family:Nunito,'Trebuchet MS',sans-serif}#game,#world,#vignette{position:fixed;inset:0;width:100%;height:100%}#world{display:block;touch-action:none;background:#c8e8f5}#loading,#fatal{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#d4edf6;gap:16px;text-align:center;padding:30px}#loading .loading-mark{font-size:64px;color:#f97845}</style>
 </head>
 <body>
   <main id="game" aria-label="Трёхмерная игра в паркур">
@@ -34,7 +34,7 @@
     </section>
     <div id="world-labels" aria-hidden="true"></div>
     <div id="portal-labels" hidden></div>
-    <section id="hub-hud" class="hub-hud" hidden><div class="eyebrow">СВОБОДНОЕ ДВИЖЕНИЕ</div><h2>Стартовая площадка</h2><p class="hub-desktop-hint">Ходи с помощью WASD или нажми на землю.<br>Зайди в любой портал, чтобы начать подъём.</p><p class="hub-mobile-hint">Джойстик или касание — движение.<br>Войди в портал, чтобы начать.</p><button id="overview" class="text-button">Обзор трёх башен ↗</button></section>
+    <section id="hub-hud" class="hub-hud" hidden><div class="eyebrow" id="world-eyebrow">МИР 01 · ОБЛАКА</div><h2 id="hub-title">Стартовая площадка</h2><p class="hub-desktop-hint">Ходи с помощью WASD или нажми на землю.<br>Зайди в любой портал, чтобы начать подъём.</p><p class="hub-mobile-hint">Джойстик или касание — движение.<br>Войди в портал, чтобы начать.</p><button id="overview" class="text-button">Обзор трёх башен ↗</button><button id="worlds-open" class="world-switch"><span>✧ Космический мир</span><small id="world-unlock-count">Пройдено башен: 0 / 3</small></button></section>
     <button id="shop-nearby" class="shop-nearby" hidden>Открыть магазин пружинок <kbd>F</kbd></button>
     <section id="run-hud" class="run-hud" hidden>
       <button id="back" class="back-button">← К башням</button>
@@ -53,6 +53,16 @@
     <div id="loading"><span class="loading-mark">↟</span><strong>Поднимаемся к облакам…</strong><small>Готовим твою первую вершину</small></div>
     <div id="fatal" hidden><h2>Не удалось открыть 3D-мир</h2><p>Попробуй обновить страницу или открыть игру в браузере с поддержкой WebGL.</p><button onclick="location.reload()">Попробовать снова</button></div>
   </main>
+  <dialog id="worlds-dialog" class="modal worlds-modal">
+    <button class="modal-close" data-close aria-label="Закрыть выбор мира">×</button>
+    <div class="eyebrow">ТВОЁ ПУТЕШЕСТВИЕ</div><h2>От облаков<br>до звёзд<span>.</span></h2>
+    <p class="modal-intro">Пройди все три башни первого мира,<br>чтобы открыть космическое приключение.</p>
+    <div class="world-destinations">
+      <article class="world-destination sky-destination"><span class="destination-number">01 / ОБЛАКА</span><h3>Выше облаков</h3><p>Знакомые маршруты среди облаков.</p><div id="sky-completions" class="completion-chips"></div><button id="travel-sky" class="primary">В первый мир ↗</button></article>
+      <article class="world-destination space-destination"><span class="destination-number">02 / КОСМОС</span><div class="orbit-art" aria-hidden="true">✦</div><h3>Дальше звёзд</h3><p>20, 24 и 28 ступеней. Узкие платформы, лазеры и больше движения.</p><strong id="space-access" role="status">Пройди три башни первого мира</strong><div id="space-completions" class="completion-chips"></div><button id="travel-space" class="primary" disabled>Пока закрыт · 0 / 3</button></article>
+    </div>
+    <p class="local-note">Баллы и пружинки путешествуют вместе с тобой.</p>
+  </dialog>
   <dialog id="shop-dialog" class="modal shop-modal">
     <button class="modal-close" data-close aria-label="Закрыть магазин">×</button>
     <div class="eyebrow">МАГАЗИН НА ПЛОЩАДКЕ</div><h2>Чуть ближе к небу<span>.</span></h2><p class="modal-intro">Выбери пружинку для следующего прыжка.<br>Каждая покупка остаётся с тобой.</p>
@@ -65,9 +75,61 @@
     <button class="modal-close" data-close aria-label="Закрыть инструкцию">×</button>
     <div class="eyebrow">ПОЕХАЛИ НАВЕРХ</div><h2>Один прыжок за другим<span>.</span></h2>
     <div class="help-grid"><div><b>01</b><strong>Выбери башню</strong><p>Нажми на маршрут слева или подойди к цветному порталу на стартовой площадке.</p></div><div><b>02</b><strong>Доберись до флага</strong><p>WASD или стрелки — движение. Пробел — прыжок. Перетаскивай мышью для поворота камеры. Q / E тоже вращают камеру.</p></div><div><b>03</b><strong>Не бойся падать</strong><p>Светящиеся площадки с флагом сохраняют позицию. После падения ты вернёшься на последнюю из них. R — вернуться вручную.</p></div><div><b>04</b><strong>Прыгай ещё выше</strong><p>Забирай 50, 100 или 200 баллов на вершине. Покупай пружинки и выбирай следующую башню!</p></div></div>
+    <p class="help-touch">Пройди все три башни первого мира — откроется второй, космический мир. Там башни сложнее, а награды — 100, 200 и 400 баллов. Портал со звездой переносит между мирами.</p>
     <p class="help-touch">На телефоне используй джойстик слева и кнопку прыжка справа. Проводи пальцем по свободной части экрана, чтобы повернуть камеру.</p>
     <button class="primary" data-close>Всё понятно, вперёд ↗</button>
   </dialog>
-  <dialog id="win-dialog" class="modal win-modal"><span class="win-medal">✦</span><div class="eyebrow">ЕЩЁ ОДНА ВЕРШИНА ТВОЯ</div><h2>Вот это высота<span>!</span></h2><p id="win-course"></p><div class="win-reward" id="win-reward">+50 <span>баллов</span></div><p id="win-time"></p><button class="primary" id="next-run">Ещё один подъём ↗</button><button class="text-button" id="win-home">Выбрать другую башню</button></dialog>
-  <script type="module" src="/game.js"></script>
+  <dialog id="win-dialog" class="modal win-modal"><span class="win-medal">✦</span><div class="eyebrow">ЕЩЁ ОДНА ВЕРШИНА ТВОЯ</div><h2>Вот это высота<span>!</span></h2><p id="win-course"></p><div class="win-reward" id="win-reward">+50 <span>баллов</span></div><p id="win-time"></p><p id="win-world-progress"></p><button class="primary" id="win-space" hidden>Космический мир открыт! Вперёд ✧</button><button class="primary" id="next-run">Ещё один подъём ↗</button><button class="text-button" id="win-home">Выбрать другую башню</button></dialog>
+  <script>
+const ASSET_VERSION='20261030-8';
+function showLoadError(error){
+  const loading=document.querySelector('#loading');
+  if(loading){
+    const title=loading.querySelector('strong'),detail=loading.querySelector('small');
+    if(title)title.textContent='Не удалось запустить игру';
+    if(detail)detail.textContent='Обновите страницу. Если ошибка повторится, проверьте соединение.';
+  }
+  console.error(error);
+}
+async function fetchChunk(url){
+  let lastError;
+  for(let attempt=0;attempt<7;attempt++){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3500);
+    try{
+      const absolute=new URL(url,location.href);absolute.searchParams.set('v',ASSET_VERSION);absolute.searchParams.set('r',`${Date.now()}-${attempt}`);
+      const response=await fetch(absolute,{cache:'no-store',signal:controller.signal});
+      if(response.ok)return new Uint8Array(await response.arrayBuffer());
+      lastError=new Error(`HTTP ${response.status}: ${url}`);
+    }catch(error){lastError=error;}finally{clearTimeout(timer);}
+    await new Promise(resolve=>setTimeout(resolve,80*(attempt+1)));
+  }
+  throw lastError;
+}
+async function loadGame(){
+  const manifest=JSON.parse(new TextDecoder().decode(await fetchChunk('./vendor/chunks/manifest.json'))),info=manifest.game;
+  if(!info)throw new Error('В сборке отсутствует игра');
+  const parts=[];
+  for(let index=0;index<info.parts;index++)parts.push(await fetchChunk(`${info.base}.${index}.bin`));
+  if(typeof DecompressionStream==='undefined')throw new Error('Браузер не поддерживает распаковку игры');
+  const source=await new Response(new Blob(parts,{type:'application/gzip'}).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  const moduleURL=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+  try{await import(moduleURL);}finally{setTimeout(()=>URL.revokeObjectURL(moduleURL),1000);}
+}
+async function loadStyle(file){
+  for(let attempt=0;attempt<5;attempt++){
+    const loaded=await new Promise(resolve=>{
+      const url=new URL(file,location.href);url.searchParams.set('v',ASSET_VERSION);url.searchParams.set('r',`${Date.now()}-${attempt}`);
+      const link=document.createElement('link');link.rel='stylesheet';link.href=url.href;
+      const timer=setTimeout(()=>{link.remove();resolve(false);},3500);
+      link.onload=()=>{clearTimeout(timer);resolve(true);};
+      link.onerror=()=>{clearTimeout(timer);link.remove();resolve(false);};
+      document.head.append(link);
+    });
+    if(loaded)return;
+  }
+}
+async function loadStyles(){for(const file of ['./style-1.css','./style-2.css'])await loadStyle(file);}
+loadGame().then(loadStyles).catch(showLoadError);
+
+  </script>
 </body></html>

@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
+    "start:lan": "node server.mjs --lan",
+    "build:web": "node scripts/build-web-assets.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

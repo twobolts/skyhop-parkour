@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=3">
+  <meta name="theme-color" content="#c9eafa"><meta name="description" content="От облаков до космоса! Два мира, шесть паркур-башен и пружинки за заработанные баллы.">
+  <title>Skyhop — паркур выше облаков</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23ff7044'/%3E%3Cpath d='M18 40l14-20 14 20M21 46h22' fill='none' stroke='white' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#c6e7f4;font-family:Nunito,'Trebuchet MS',sans-serif}#game,#world,#vignette{position:fixed;inset:0;width:100%;height:100%}#world{display:block;touch-action:none;background:#c8e8f5}#loading,#fatal{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#d4edf6;gap:16px;text-align:center;padding:30px}#loading .loading-mark{font-size:64px;color:#f97845}</style>
+</head>
+<body>
+  <main id="game" aria-label="Трёхмерная игра в паркур">
+    <canvas id="world" aria-label="Игровой мир: три паркур-башни среди облаков"></canvas>
+    <div id="vignette"></div>
+    <header class="topbar">
+      <a class="brand" href="#" id="brand" aria-label="Skyhop — на стартовую площадку"><span class="brand-icon">↟</span><span>skyhop<span class="brand-dot">.</span></span><span class="brand-tag">ПАРКУР В ОБЛАКАХ</span></a>
+      <div class="top-actions">
+        <div class="balance" aria-label="Баланс"><span class="coin">✦</span><strong id="balance">0</strong><span class="balance-caption">баллов</span></div>
+        <button class="shop-button" id="shop-open"><span aria-hidden="true">♧</span> Магазин</button>
+        <button class="icon-button" id="sound" title="Выключить звук" aria-label="Выключить звук">♪</button>
+        <button class="icon-button" id="help-open" title="Как играть" aria-label="Как играть">?</button>
+      </div>
+    </header>
+    <section class="lobby-panel" id="lobby">
+      <div class="eyebrow"><span></span> ТВОЯ СЛЕДУЮЩАЯ ВЕРШИНА</div>
+      <h1>Выше<br> облаков<span>.</span></h1>
+      <p class="intro">Три башни. Твой темп.<br> Выбери маршрут и прыгай к вершине.</p>
+      <button id="explore" class="primary explore-button">Гулять по площадке ↗</button>
+      <div class="tower-options" aria-label="Выбрать башню">
+        <button class="tower-card easy" data-start="easy"><span class="tower-number">01</span><span class="tower-copy"><strong>Лёгкий старт</strong><span>Паркур лёгкой сложности</span><small>16 ступеней <i>·</i> Частые сохранения</small></span><span class="tower-reward">+50 <span>✦</span><b>↗</b></span></button>
+        <button class="tower-card medium" data-start="medium"><span class="tower-number">02</span><span class="tower-copy"><strong>Поймай ритм</strong><span>Паркур средней сложности</span><small>20 ступеней <i>·</i> Подвижные платформы</small></span><span class="tower-reward">+100 <span>✦</span><b>↗</b></span></button>
+        <button class="tower-card pro" data-start="pro"><span class="tower-number">03</span><span class="tower-copy"><strong>Только вверх</strong><span>Паркур для профи</span><small>24 ступени <i>·</i> Проверка точности</small></span><span class="tower-reward">+200 <span>✦</span><b>↗</b></span></button>
+      </div>
+      <p class="lobby-note"><span>✦</span> Проходи башни. Копи баллы. Покупай пружинки.</p>
+    </section>
+    <div id="world-labels" aria-hidden="true"></div>
+    <div id="portal-labels" hidden></div>
+    <section id="hub-hud" class="hub-hud" hidden><div class="eyebrow" id="world-eyebrow">МИР 01 · ОБЛАКА</div><h2 id="hub-title">Стартовая площадка</h2><p class="hub-desktop-hint">Ходи с помощью WASD или нажми на землю.<br>Зайди в любой портал, чтобы начать подъём.</p><p class="hub-mobile-hint">Джойстик или касание — движение.<br>Войди в портал, чтобы начать.</p><button id="overview" class="text-button">Обзор трёх башен ↗</button><button id="worlds-open" class="world-switch"><span>✧ Космический мир</span><small id="world-unlock-count">Пройдено башен: 0 / 3</small></button></section>
+    <button id="shop-nearby" class="shop-nearby" hidden>Открыть магазин пружинок <kbd>F</kbd></button>
+    <section id="run-hud" class="run-hud" hidden>
+      <button id="back" class="back-button">← К башням</button>
+      <div class="run-heading"><span id="run-number">01</span><div><small id="run-difficulty">ЛЁГКАЯ БАШНЯ</small><h2 id="run-title">Лёгкий старт</h2></div></div>
+      <div class="progress-label"><span>Путь к вершине</span><strong id="progress-text">0 / 16</strong></div>
+      <div class="progress-track"><div id="progress-fill"></div></div>
+      <div class="run-stats"><span>⚑ <span id="checkpoint-text">Старт</span></span><span>◷ <span id="timer">00:00</span></span></div>
+      <button id="respawn" class="text-button">Вернуться к контрольной точке <kbd>R</kbd></button>
+    </section>
+    <div id="next-label" class="next-label" hidden>СЛЕДУЮЩАЯ <span>↓</span></div>
+    <div class="place-pill" id="place"><span></span> Стартовая площадка <span class="pill-divider">/</span> Выбери свою башню</div>
+    <div class="equipped-pill" id="equipped"><span>↟</span><div><small>ЭКИПИРОВКА</small><strong id="equipped-name">Без пружинки</strong></div><button id="equipment-open" aria-label="Изменить пружинку">↗</button></div>
+    <footer class="bottom-bar"><div class="control-guide"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Движение</span><span><kbd>Пробел</kbd> Прыжок</span><span class="camera-hint">Мышь + перетаскивание — камера</span></div><span class="save-hint" id="save-hint"><span>✓</span> Прогресс сохраняется</span></footer>
+    <div id="mobile-controls"><div id="joystick" aria-label="Джойстик движения"><div id="stick"></div></div><button id="jump-button" aria-label="Прыжок">↑<span>ПРЫЖОК</span></button></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="loading"><span class="loading-mark">↟</span><strong>Поднимаемся к облакам…</strong><small>Готовим твою первую вершину</small></div>
+    <div id="fatal" hidden><h2>Не удалось открыть 3D-мир</h2><p>Попробуй обновить страницу или открыть игру в браузере с поддержкой WebGL.</p><button onclick="location.reload()">Попробовать снова</button></div>
+  </main>
+  <dialog id="worlds-dialog" class="modal worlds-modal">
+    <button class="modal-close" data-close aria-label="Закрыть выбор мира">×</button>
+    <div class="eyebrow">ТВОЁ ПУТЕШЕСТВИЕ</div><h2>От облаков<br>до звёзд<span>.</span></h2>
+    <p class="modal-intro">Пройди все три башни первого мира,<br>чтобы открыть космическое приключение.</p>
+    <div class="world-destinations">
+      <article class="world-destination sky-destination"><span class="destination-number">01 / ОБЛАКА</span><h3>Выше облаков</h3><p>Знакомые маршруты среди облаков.</p><div id="sky-completions" class="completion-chips"></div><button id="travel-sky" class="primary">В первый мир ↗</button></article>
+      <article class="world-destination space-destination"><span class="destination-number">02 / КОСМОС</span><div class="orbit-art" aria-hidden="true">✦</div><h3>Дальше звёзд</h3><p>20, 24 и 28 ступеней. Узкие платформы, лазеры и больше движения.</p><strong id="space-access" role="status">Пройди три башни первого мира</strong><div id="space-completions" class="completion-chips"></div><button id="travel-space" class="primary" disabled>Пока закрыт · 0 / 3</button></article>
+    </div>
+    <p class="local-note">Баллы и пружинки путешествуют вместе с тобой.</p>
+  </dialog>
+  <dialog id="shop-dialog" class="modal shop-modal">
+    <button class="modal-close" data-close aria-label="Закрыть магазин">×</button>
+    <div class="eyebrow">МАГАЗИН НА ПЛОЩАДКЕ</div><h2>Чуть ближе к небу<span>.</span></h2><p class="modal-intro">Выбери пружинку для следующего прыжка.<br>Каждая покупка остаётся с тобой.</p>
+    <div class="shop-balance"><span class="coin">✦</span> Твой баланс <strong id="shop-balance">0</strong></div>
+    <div id="shop-items" class="shop-items"></div>
+    <div class="shop-footer"><button class="text-button" id="unequip">Снять пружинку</button><span>Все башни можно пройти без покупок.</span></div>
+    <p class="local-note">Баллы и покупки сохраняются в этом браузере.</p>
+  </dialog>
+  <dialog id="help-dialog" class="modal help-modal">
+    <button class="modal-close" data-close aria-label="Закрыть инструкцию">×</button>
+    <div class="eyebrow">ПОЕХАЛИ НАВЕРХ</div><h2>Один прыжок за другим<span>.</span></h2>
+    <div class="help-grid"><div><b>01</b><strong>Выбери башню</strong><p>Нажми на маршрут слева или подойди к цветному порталу на стартовой площадке.</p></div><div><b>02</b><strong>Доберись до флага</strong><p>WASD или стрелки — движение. Пробел — прыжок. Перетаскивай мышью для поворота камеры. Q / E тоже вращают камеру.</p></div><div><b>03</b><strong>Не бойся падать</strong><p>Светящиеся площадки с флагом сохраняют позицию. После падения ты вернёшься на последнюю из них. R — вернуться вручную.</p></div><div><b>04</b><strong>Прыгай ещё выше</strong><p>Забирай 50, 100 или 200 баллов на вершине. Покупай пружинки и выбирай следующую башню!</p></div></div>
+    <p class="help-touch">Пройди все три башни первого мира — откроется второй, космический мир. Там башни сложнее, а награды — 100, 200 и 400 баллов. Портал со звездой переносит между мирами.</p>
+    <p class="help-touch">На телефоне используй джойстик слева и кнопку прыжка справа. Проводи пальцем по свободной части экрана, чтобы повернуть камеру.</p>
+    <button class="primary" data-close>Всё понятно, вперёд ↗</button>
+  </dialog>
+  <dialog id="win-dialog" class="modal win-modal"><span class="win-medal">✦</span><div class="eyebrow">ЕЩЁ ОДНА ВЕРШИНА ТВОЯ</div><h2>Вот это высота<span>!</span></h2><p id="win-course"></p><div class="win-reward" id="win-reward">+50 <span>баллов</span></div><p id="win-time"></p><p id="win-world-progress"></p><button class="primary" id="win-space" hidden>Космический мир открыт! Вперёд ✧</button><button class="primary" id="next-run">Ещё один подъём ↗</button><button class="text-button" id="win-home">Выбрать другую башню</button></dialog>
+  <script>
+/* SKYHOP_BOOT */
+  </script>
+</body></html>
